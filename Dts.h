@@ -27,7 +27,7 @@ typedef struct
 {
     uint16_t               Fmt0;      /**< TS1_FMT0: frequency measured at T0, in 0.1 kHz units      */
     uint16_t               RampCoeff; /**< TS1_RAMP_COEFF: ramp coefficient, in Hz / degC            */
-    dts_Temperature_degC_t T0_degC;   /**< T0 engineering value in whole degrees Celsius (30 or 130) */
+    dts_Temperature_degC_t T0DegC;    /**< T0 engineering value in whole degrees Celsius (30 or 130) */
 }   dts_Calibration_t;
 
 

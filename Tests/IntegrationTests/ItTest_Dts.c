@@ -85,7 +85,7 @@ static void ItDts_Start_Lse( void )
     rcc_FunctionState_t lseState = RCC_FUNCTION_INACTIVE;
 
     TEST_ASSERT_EQUAL( RCC_REQUEST_OK, Rcc_Get_DefaultConfig( &rccConfig ) );
-    rccConfig.LSE_ClockType = RCC_LSE_TYPE_CRYSTAL;
+    rccConfig.LseClockType  = RCC_LSE_TYPE_CRYSTAL;
 
     TEST_ASSERT_EQUAL( RCC_REQUEST_OK, Rcc_Init( &rccConfig ) );
 
@@ -275,6 +275,40 @@ void It_Dts_Thresholds_FarOutsideRange_NeverTrigger( void )
     TEST_ASSERT_EQUAL( DTS_REQUEST_OK, Dts_Init( &config ) );
     TEST_ASSERT_EQUAL( DTS_REQUEST_OK,
                        Dts_Set_Thresholds( IT_DTS_THRESHOLD_FAR_LOW_MC, IT_DTS_THRESHOLD_FAR_HIGH_MC ) );
+    TEST_ASSERT_EQUAL( DTS_REQUEST_OK, Dts_Set_ThresholdIrqActive() );
+    TEST_ASSERT_EQUAL( DTS_REQUEST_OK, Dts_Set_MeasurementStart() );
+
+    state = ItDts_Wait_Ready();
+    TEST_ASSERT_EQUAL( DTS_STATE_READY, state );
+
+    TEST_ASSERT_EQUAL( DTS_REQUEST_OK, Dts_Set_ThresholdIrqInactive() );
+}
+
+
+/**
+ * \brief   With the LSE reference the threshold interrupt also arms the asynchronous wake-up: the
+ *          real Exti module accepts the configurable line of dts_wkup (interrupt mode, rising edge) and a
+ *          measurement still finishes.
+ *
+ * \par Expected results
+ * - Dts_Set_ThresholdIrqActive() returns DTS_REQUEST_OK (Exti_Set_LineActive() accepted the line
+ *   configuration, bug AB#2384: the line mode was left uninitialized), DTS_STATE_READY reached,
+ *   Dts_Set_ThresholdIrqInactive() returns DTS_REQUEST_OK.
+ */
+void It_Dts_ThresholdIrq_Lse_ArmsWakeUpLine( void )
+{
+    dts_Config_t  config = { 0 };
+    dts_State_t   state  = DTS_STATE_DISABLED;
+
+    TEST_ASSERT_EQUAL( DTS_REQUEST_OK, Dts_Get_DefaultConfig( &config ) );
+    config.ClkSrc        = DTS_CLK_SRC_LSE;
+    config.SamplingTime  = DTS_SAMPLING_TIME_15;
+    config.LowThreshold  = IT_DTS_THRESHOLD_FAR_LOW_MC;
+    config.HighThreshold = IT_DTS_THRESHOLD_FAR_HIGH_MC;
+
+    ItDts_Start_Lse();
+
+    TEST_ASSERT_EQUAL( DTS_REQUEST_OK, Dts_Init( &config ) );
     TEST_ASSERT_EQUAL( DTS_REQUEST_OK, Dts_Set_ThresholdIrqActive() );
     TEST_ASSERT_EQUAL( DTS_REQUEST_OK, Dts_Set_MeasurementStart() );
 

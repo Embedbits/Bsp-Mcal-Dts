@@ -144,7 +144,7 @@ static dts_Runtime_t dts_Runtime =
     .MeasurementCallback = DTS_NULL_PTR,
     .ThresholdCallback   = DTS_NULL_PTR,
     .IrqPriority         = 0u,
-    .Calibration         = { .Fmt0 = 0u, .RampCoeff = 0u, .T0_degC = 0u },
+    .Calibration         = { .Fmt0 = 0u, .RampCoeff = 0u, .T0DegC  = 0u },
 };
 
 /** \brief Reference clock actually applied (PCLK frequency or \ref DTS_LSE_FREQUENCY_HZ),
@@ -300,13 +300,12 @@ dts_RequestState_t Dts_Init( const dts_Config_t * const dtsConfig )
             else
             {
                 dts_RequestState_t applyState = Dts_ApplyClkAndTrigger( dtsConfig );
-                uint32_t            readyCount = 0u;
-                dts_FlagState_t     readyFlag   = DTS_FLAG_INACTIVE;
+                dts_FlagState_t    readyFlag  = DTS_FLAG_INACTIVE;
 
-                for( readyCount = 0u;
-                     ( DTS_READY_WAIT_LIMIT > readyCount )    &&
-                     ( DTS_FLAG_INACTIVE    == readyFlag )    &&
-                     ( DTS_REQUEST_OK       == applyState )      ;
+                for( uint32_t readyCount = 0u;
+                     ( DTS_READY_WAIT_LIMIT > readyCount ) &&
+                     ( DTS_FLAG_INACTIVE   == readyFlag  ) &&
+                     ( DTS_REQUEST_OK      == applyState );
                      readyCount++ )
                 {
                     uint32_t rdyBit = Dts_Reg_Get_RegBit( DTS_REG_SR, DTS_SR_TS1_RDY );
@@ -363,11 +362,11 @@ dts_RequestState_t Dts_Init( const dts_Config_t * const dtsConfig )
 
                         if( DTS_T0_CODE_30C == t0CodeRaw )
                         {
-                            dts_Runtime.Calibration.T0_degC = (dts_Temperature_degC_t)DTS_T0_DEGREE_30;
+                            dts_Runtime.Calibration.T0DegC  = (dts_Temperature_degC_t)DTS_T0_DEGREE_30;
                         }
                         else
                         {
-                            dts_Runtime.Calibration.T0_degC = (dts_Temperature_degC_t)DTS_T0_DEGREE_130;
+                            dts_Runtime.Calibration.T0DegC  = (dts_Temperature_degC_t)DTS_T0_DEGREE_130;
                         }
 
                         Dts_Reg_Set_RegBit( DTS_REG_ITENR, DTS_ITENR_TS1_ITEEN );
@@ -1045,7 +1044,8 @@ dts_RequestState_t Dts_Get_Thresholds( dts_Temperature_mC_t * const lowThreshold
 /**
  * \brief Enables the low / high threshold interrupt (synchronous always, asynchronous wake-up
  *        in addition when the reference clock is LSE - RM0481 29.5.3, only valid in that
- *        mode) and arms the \ref EXTI_LINE_DTS_WKUP wake-up line for the LSE case.
+ *        mode) and arms the \ref EXTI_LINE_DTS_WKUP wake-up line for the LSE case (configurable
+ *        line: interrupt mode, rising edge of dts_wkup).
  *
  * \return \ref DTS_REQUEST_OK on success, \ref DTS_REQUEST_ERROR otherwise
  */
@@ -1065,8 +1065,9 @@ dts_RequestState_t Dts_Set_ThresholdIrqActive( void )
 
             Dts_Reg_Set_RegBit( DTS_REG_ITENR, DTS_ITENR_TS1_AITLEN | DTS_ITENR_TS1_AITHEN );
 
+            lineConfig.LineMode    = EXTI_LINE_MODE_INTERRUPT;
             lineConfig.TriggerEdge = EXTI_TRIGGER_EDGE_RAISING;
-            extiState               = Exti_Set_LineActive( EXTI_LINE_DTS_WKUP, &lineConfig );
+            extiState              = Exti_Set_LineActive( EXTI_LINE_DTS_WKUP, &lineConfig );
         }
         else
         {
@@ -1200,13 +1201,12 @@ dts_RequestState_t Dts_Get_IrqPriority( dts_IrqPrio_t * const irqPriority )
  */
 static dts_RequestState_t Dts_FindTriggerCode( dts_Trigger_t trigger, uint32_t * const rawCode )
 {
-    dts_RequestState_t retState   = DTS_REQUEST_ERROR;
-    uint32_t             listSize  = (uint32_t)( sizeof( dts_TriggerCodeList ) / sizeof( dts_TriggerCode_t ) );
-    uint32_t             rowIdx    = 0u;
+    dts_RequestState_t retState = DTS_REQUEST_ERROR;
+    uint32_t           listSize = (uint32_t)( sizeof( dts_TriggerCodeList ) / sizeof( dts_TriggerCode_t ) );
 
-    for( rowIdx = 0u;
-         ( listSize       > rowIdx )  &&
-         ( DTS_REQUEST_OK != retState )  ;
+    for( uint32_t rowIdx = 0u;
+         ( listSize        > rowIdx   ) &&
+         ( DTS_REQUEST_OK != retState );
          rowIdx++ )
     {
         if( trigger == dts_TriggerCodeList[rowIdx].TriggerItem )
@@ -1423,7 +1423,7 @@ static dts_Temperature_mC_t Dts_ConvertCountToTemperature( uint32_t mfreqCount )
         int64_t fmHz        = 0;
         int64_t fmt0Hz       = (int64_t)dts_Runtime.Calibration.Fmt0 * (int64_t)DTS_FMT0_UNIT_HZ;
         int64_t rampCoeff    = (int64_t)dts_Runtime.Calibration.RampCoeff;
-        int64_t t0Mc         = (int64_t)dts_Runtime.Calibration.T0_degC * (int64_t)DTS_MILLI_PER_DEGREE;
+        int64_t t0Mc         = (int64_t)dts_Runtime.Calibration.T0DegC * (int64_t)DTS_MILLI_PER_DEGREE;
         int64_t sampleCycles = (int64_t)dts_Runtime.SamplingTime;
         int64_t refClkHz     = (int64_t)dts_RefClockHz;
 
@@ -1464,7 +1464,7 @@ static uint32_t Dts_ConvertTemperatureToCount( dts_Temperature_mC_t temperature 
     {
         int64_t fmt0Hz       = (int64_t)dts_Runtime.Calibration.Fmt0 * (int64_t)DTS_FMT0_UNIT_HZ;
         int64_t rampCoeff    = (int64_t)dts_Runtime.Calibration.RampCoeff;
-        int64_t t0Mc         = (int64_t)dts_Runtime.Calibration.T0_degC * (int64_t)DTS_MILLI_PER_DEGREE;
+        int64_t t0Mc         = (int64_t)dts_Runtime.Calibration.T0DegC * (int64_t)DTS_MILLI_PER_DEGREE;
         int64_t sampleCycles = (int64_t)dts_Runtime.SamplingTime;
         int64_t refClkHz     = (int64_t)dts_RefClockHz;
         int64_t deltaMc      = ( (int64_t)temperature - t0Mc );

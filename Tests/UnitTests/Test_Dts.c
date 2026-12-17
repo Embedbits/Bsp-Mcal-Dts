@@ -144,11 +144,11 @@ static void UtDts_Expect_InitPclk( uint32_t pclkHz )
     periphActive = RCC_FUNCTION_INACTIVE;
     pclkRet      = (rcc_FreqHz_t)pclkHz;
 
-    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphState_IgnoreArg_funcState();
     Rcc_Get_PeriphState_ReturnThruPtr_funcState( &periphActive );
     Rcc_Set_PeriphActive_ExpectAndReturn( RCC_PERIPH_DTS, RCC_REQUEST_OK );
-    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphClk_IgnoreArg_periphClk();
     Rcc_Get_PeriphClk_ReturnThruPtr_periphClk( &pclkRet );
     Nvic_Set_PeriphIrq_Prio_ExpectAndReturn( NVIC_PERIPH_IRQ_DTS, UT_DTS_IRQ_PRIO, NVIC_REQUEST_OK );
@@ -193,7 +193,7 @@ void Ut_Dts_Get_ModuleVersion_ReturnsVersion( void )
  * \par Expected results
  * - DTS_REQUEST_OK, PCLK reference, 1 cycle sampling, software trigger, -40..125 degC
  *   thresholds, no callbacks, priority 15.
- * - NULL pointer: DTS_REQUEST_ERROR.
+ * - DTS_NULL_PTR pointer: DTS_REQUEST_ERROR.
  */
 void Ut_Dts_Get_DefaultConfig_ReturnsDefaults( void )
 {
@@ -209,23 +209,23 @@ void Ut_Dts_Get_DefaultConfig_ReturnsDefaults( void )
     TEST_ASSERT_NULL( config.ThresholdCallback );
     TEST_ASSERT_EQUAL_UINT32( UT_DTS_DEFAULT_IRQ_PRIO, config.IrqPriority );
 
-    TEST_ASSERT_EQUAL( DTS_REQUEST_ERROR, Dts_Get_DefaultConfig( NULL ) );
+    TEST_ASSERT_EQUAL( DTS_REQUEST_ERROR, Dts_Get_DefaultConfig( DTS_NULL_PTR ) );
 }
 
 /* ============================ INITIALIZATION ============================== */
 
 /**
- * \brief   Dts_Init() with a NULL pointer or low >= high threshold is rejected before any
+ * \brief   Dts_Init() with a DTS_NULL_PTR pointer or low >= high threshold is rejected before any
  *          register is touched.
  *
  * \par Expected results
- * - DTS_REQUEST_ERROR for NULL, and for lowThreshold == highThreshold, no Rcc / Nvic call.
+ * - DTS_REQUEST_ERROR for DTS_NULL_PTR, and for lowThreshold == highThreshold, no Rcc / Nvic call.
  */
 void Ut_Dts_Init_InvalidConfig_ReturnsErrorWithoutTouchingHw( void )
 {
     dts_Config_t config = UtDts_Get_ValidConfig();
 
-    TEST_ASSERT_EQUAL( DTS_REQUEST_ERROR, Dts_Init( NULL ) );
+    TEST_ASSERT_EQUAL( DTS_REQUEST_ERROR, Dts_Init( DTS_NULL_PTR ) );
 
     config.LowThreshold  = UT_DTS_INIT_EQUAL_THRESHOLD_MC;
     config.HighThreshold = UT_DTS_INIT_EQUAL_THRESHOLD_MC;
@@ -247,7 +247,7 @@ void Ut_Dts_Init_MissingCalibration_ReturnsError( void )
 
     UtDts_Preset_Calibration( UT_DTS_FMT0, 0u, UT_DTS_T0_CODE_30C );
 
-    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphState_IgnoreArg_funcState();
     Rcc_Get_PeriphState_ReturnThruPtr_funcState( &periphActive );
     Rcc_Set_PeriphActive_ExpectAndReturn( RCC_PERIPH_DTS, RCC_REQUEST_OK );
@@ -272,10 +272,10 @@ void Ut_Dts_Init_LseNotActive_ReturnsError( void )
     config.ClkSrc = DTS_CLK_SRC_LSE;
     UtDts_Preset_Calibration( UT_DTS_FMT0, UT_DTS_RAMP_COEFF, UT_DTS_T0_CODE_30C );
 
-    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphState_IgnoreArg_funcState();
     Rcc_Get_PeriphState_ReturnThruPtr_funcState( &periphActive );
-    Rcc_Get_OscState_ExpectAndReturn( RCC_OSC_LSE, NULL, RCC_REQUEST_OK );
+    Rcc_Get_OscState_ExpectAndReturn( RCC_OSC_LSE, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_OscState_IgnoreArg_retState();
     Rcc_Get_OscState_ReturnThruPtr_retState( &lseState );
     Rcc_Set_PeriphActive_ExpectAndReturn( RCC_PERIPH_DTS, RCC_REQUEST_OK );
@@ -329,14 +329,14 @@ void Ut_Dts_Init_Lse_Success_SetsRefClkKeepsQuickMeasureCleared( void )
     UtDts_Preset_Calibration( UT_DTS_FMT0, UT_DTS_RAMP_COEFF, UT_DTS_T0_CODE_30C );
     UtDts_Preset_Rdy();
 
-    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphState_IgnoreArg_funcState();
     Rcc_Get_PeriphState_ReturnThruPtr_funcState( &periphActive );
-    Rcc_Get_OscState_ExpectAndReturn( RCC_OSC_LSE, NULL, RCC_REQUEST_OK );
+    Rcc_Get_OscState_ExpectAndReturn( RCC_OSC_LSE, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_OscState_IgnoreArg_retState();
     Rcc_Get_OscState_ReturnThruPtr_retState( &lseState );
     Rcc_Set_PeriphActive_ExpectAndReturn( RCC_PERIPH_DTS, RCC_REQUEST_OK );
-    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_ERROR );
+    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_ERROR );
     Rcc_Get_PeriphClk_IgnoreArg_periphClk();
     Nvic_Set_PeriphIrq_Prio_ExpectAndReturn( NVIC_PERIPH_IRQ_DTS, UT_DTS_IRQ_PRIO, NVIC_REQUEST_OK );
 
@@ -363,11 +363,11 @@ void Ut_Dts_Init_ReadyTimeout_DeinitsAndReturnsError( void )
     /* DTS->SR.TS1_RDY stays 0 (RegMem_Reset default) - never ready; the ready wait times out
        before Nvic_Set_PeriphIrq_Prio would be called, so it is not expected here */
 
-    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphState_IgnoreArg_funcState();
     Rcc_Get_PeriphState_ReturnThruPtr_funcState( &periphActive );
     Rcc_Set_PeriphActive_ExpectAndReturn( RCC_PERIPH_DTS, RCC_REQUEST_OK );
-    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphClk_IgnoreArg_periphClk();
     Rcc_Get_PeriphClk_ReturnThruPtr_periphClk( &pclkRet );
     Rcc_Set_PeriphInactive_ExpectAndReturn( RCC_PERIPH_DTS, RCC_REQUEST_OK );
@@ -396,11 +396,11 @@ void Ut_Dts_Init_NvicPrioRejected_DeinitsAndReturnsError( void )
     UtDts_Preset_Calibration( UT_DTS_FMT0, UT_DTS_RAMP_COEFF, UT_DTS_T0_CODE_30C );
     UtDts_Preset_Rdy();
 
-    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphState_IgnoreArg_funcState();
     Rcc_Get_PeriphState_ReturnThruPtr_funcState( &periphActive );
     Rcc_Set_PeriphActive_ExpectAndReturn( RCC_PERIPH_DTS, RCC_REQUEST_OK );
-    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphClk_IgnoreArg_periphClk();
     Rcc_Get_PeriphClk_ReturnThruPtr_periphClk( &pclkRet );
     Nvic_Set_PeriphIrq_Prio_ExpectAndReturn( NVIC_PERIPH_IRQ_DTS, UT_DTS_IRQ_PRIO, NVIC_REQUEST_ERROR );
@@ -593,14 +593,14 @@ void Ut_Dts_Task_Measuring_OneShotLse_ConvertsWithLseFrequency( void )
     UtDts_Preset_Calibration( UT_DTS_FMT0, UT_DTS_RAMP_COEFF, UT_DTS_T0_CODE_30C );
     UtDts_Preset_Rdy();
 
-    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphState_IgnoreArg_funcState();
     Rcc_Get_PeriphState_ReturnThruPtr_funcState( &periphActive );
-    Rcc_Get_OscState_ExpectAndReturn( RCC_OSC_LSE, NULL, RCC_REQUEST_OK );
+    Rcc_Get_OscState_ExpectAndReturn( RCC_OSC_LSE, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_OscState_IgnoreArg_retState();
     Rcc_Get_OscState_ReturnThruPtr_retState( &lseState );
     Rcc_Set_PeriphActive_ExpectAndReturn( RCC_PERIPH_DTS, RCC_REQUEST_OK );
-    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_ERROR );
+    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_ERROR );
     Rcc_Get_PeriphClk_IgnoreArg_periphClk();
     Nvic_Set_PeriphIrq_Prio_ExpectAndReturn( NVIC_PERIPH_IRQ_DTS, UT_DTS_IRQ_PRIO, NVIC_REQUEST_OK );
 
@@ -676,15 +676,15 @@ void Ut_Dts_Get_Temperature_WhileMeasuring_ReturnsError( void )
 
 
 /**
- * \brief   Dts_Get_Temperature() / Dts_Get_State() with a NULL pointer are rejected.
+ * \brief   Dts_Get_Temperature() / Dts_Get_State() with a DTS_NULL_PTR pointer are rejected.
  *
  * \par Expected results
  * - DTS_REQUEST_ERROR for both.
  */
 void Ut_Dts_Getters_NullPointer_ReturnsError( void )
 {
-    TEST_ASSERT_EQUAL( DTS_REQUEST_ERROR, Dts_Get_Temperature( NULL ) );
-    TEST_ASSERT_EQUAL( DTS_REQUEST_ERROR, Dts_Get_State( NULL ) );
+    TEST_ASSERT_EQUAL( DTS_REQUEST_ERROR, Dts_Get_Temperature( DTS_NULL_PTR ) );
+    TEST_ASSERT_EQUAL( DTS_REQUEST_ERROR, Dts_Get_State( DTS_NULL_PTR ) );
 }
 
 /* ============================== SETTINGS =================================== */
@@ -706,10 +706,10 @@ void Ut_Dts_Set_Get_ClkSrc_Success( void )
     UtDts_Expect_InitPclk( UT_DTS_PCLK_HZ );
     TEST_ASSERT_EQUAL( DTS_REQUEST_OK, Dts_Init( &config ) );
 
-    Rcc_Get_OscState_ExpectAndReturn( RCC_OSC_LSE, NULL, RCC_REQUEST_OK );
+    Rcc_Get_OscState_ExpectAndReturn( RCC_OSC_LSE, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_OscState_IgnoreArg_retState();
     Rcc_Get_OscState_ReturnThruPtr_retState( &lseState );
-    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_ERROR );
+    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_ERROR );
     Rcc_Get_PeriphClk_IgnoreArg_periphClk();
 
     TEST_ASSERT_EQUAL( DTS_REQUEST_OK, Dts_Set_ClkSrc( DTS_CLK_SRC_LSE ) );
@@ -761,7 +761,7 @@ void Ut_Dts_Set_Get_SamplingTime_Success( void )
     TEST_ASSERT_EQUAL( DTS_REQUEST_OK, Dts_Init( &config ) );
 
     pclkRet = (rcc_FreqHz_t)UT_DTS_PCLK_HZ;
-    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphClk_IgnoreArg_periphClk();
     Rcc_Get_PeriphClk_ReturnThruPtr_periphClk( &pclkRet );
 
@@ -813,7 +813,7 @@ void Ut_Dts_Set_Get_Trigger_Success( void )
     TEST_ASSERT_EQUAL( DTS_REQUEST_OK, Dts_Init( &config ) );
 
     pclkRet = (rcc_FreqHz_t)UT_DTS_PCLK_HZ;
-    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphClk_IgnoreArg_periphClk();
     Rcc_Get_PeriphClk_ReturnThruPtr_periphClk( &pclkRet );
 
@@ -923,35 +923,39 @@ void Ut_Dts_Set_ThresholdIrqActive_Pclk_SynchronousOnly( void )
 
 /**
  * \brief   Dts_Set_ThresholdIrqActive() with the LSE reference also enables the asynchronous
- *          bits and arms the EXTI wake-up line.
+ *          bits and arms the EXTI wake-up line (configurable line: interrupt mode, rising edge).
  *
  * \par Expected results
- * - ITENR.TS1_AITLEN / TS1_AITHEN set, Exti_Set_LineActive() called for EXTI_LINE_DTS_WKUP.
+ * - ITENR.TS1_AITLEN / TS1_AITHEN set, Exti_Set_LineActive() called for EXTI_LINE_DTS_WKUP with
+ *   EXTI_LINE_MODE_INTERRUPT and EXTI_TRIGGER_EDGE_RAISING (the content of the configuration is
+ *   compared, bug AB#2384: the line mode was left uninitialized).
  */
 void Ut_Dts_Set_ThresholdIrqActive_Lse_ArmsExti( void )
 {
     dts_Config_t          config       = UtDts_Get_ValidConfig();
     rcc_FunctionState_t   lseState     = RCC_FUNCTION_ACTIVE;
     rcc_FunctionState_t   periphActive = RCC_FUNCTION_INACTIVE;
+    exti_LineConfig_t     expected     = { 0 };
 
     config.ClkSrc = DTS_CLK_SRC_LSE;
     UtDts_Preset_Calibration( UT_DTS_FMT0, UT_DTS_RAMP_COEFF, UT_DTS_T0_CODE_30C );
     UtDts_Preset_Rdy();
 
-    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_OK );
+    Rcc_Get_PeriphState_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_PeriphState_IgnoreArg_funcState();
     Rcc_Get_PeriphState_ReturnThruPtr_funcState( &periphActive );
-    Rcc_Get_OscState_ExpectAndReturn( RCC_OSC_LSE, NULL, RCC_REQUEST_OK );
+    Rcc_Get_OscState_ExpectAndReturn( RCC_OSC_LSE, DTS_NULL_PTR, RCC_REQUEST_OK );
     Rcc_Get_OscState_IgnoreArg_retState();
     Rcc_Get_OscState_ReturnThruPtr_retState( &lseState );
     Rcc_Set_PeriphActive_ExpectAndReturn( RCC_PERIPH_DTS, RCC_REQUEST_OK );
-    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, NULL, RCC_REQUEST_ERROR );
+    Rcc_Get_PeriphClk_ExpectAndReturn( RCC_PERIPH_DTS, DTS_NULL_PTR, RCC_REQUEST_ERROR );
     Rcc_Get_PeriphClk_IgnoreArg_periphClk();
     Nvic_Set_PeriphIrq_Prio_ExpectAndReturn( NVIC_PERIPH_IRQ_DTS, UT_DTS_IRQ_PRIO, NVIC_REQUEST_OK );
     TEST_ASSERT_EQUAL( DTS_REQUEST_OK, Dts_Init( &config ) );
 
-    Exti_Set_LineActive_ExpectAndReturn( EXTI_LINE_DTS_WKUP, NULL, EXTI_REQUEST_OK );
-    Exti_Set_LineActive_IgnoreArg_lineConfig();
+    expected.LineMode    = EXTI_LINE_MODE_INTERRUPT;
+    expected.TriggerEdge = EXTI_TRIGGER_EDGE_RAISING;
+    Exti_Set_LineActive_ExpectAndReturn( EXTI_LINE_DTS_WKUP, &expected, EXTI_REQUEST_OK );
 
     TEST_ASSERT_EQUAL( DTS_REQUEST_OK, Dts_Set_ThresholdIrqActive() );
     TEST_ASSERT_BITS_HIGH( DTS_ITENR_TS1_AITLEN | DTS_ITENR_TS1_AITHEN, DTS->ITENR );
