@@ -13,7 +13,27 @@ This README is the landing page and the **specification of the interface** (mast
 own README with everything that is specific to the family: the instances of the device, their settings and the status of
 the implementation.
 
-> **Status: design.** No implementation exists yet, the interface below is a proposal. Stories and branches follow.
+> **Status (STM32H7, branch `Dev/STM32H7`): implemented.** Port of the STM32H5 module (the same DTS: RM0468
+> chapter 30 for STM32H72x / H73x, RM0455 chapter 28 for STM32H7A3 / H7B0 / H7B3, RM0477 chapter 28 for
+> STM32H7R / STM32H7S, built with this branch as the Ral family STM32H7RS). The module compiles without warnings
+> for the 22 STM32H7 lines, the Cortex-M4 of the 6 dual-core lines and the 4 STM32H7R / STM32H7S lines.
+>
+> Notes of the STM32H7 implementation:
+> - **Lines without the DTS.** STM32H742 / H743 / H745 / H747 / H750 / H753 / H755 / H757 have no DTS; every
+>   function checks `defined(DTS)` and returns `DTS_REQUEST_ERROR` there (`Dts_Task` does nothing).
+> - **Clocks and interrupt.** Bus clock rcc_pclk4 (APB4, `RCC_PERIPH_DTS`), reference clock PCLK or LSE; NVIC
+>   line DTS (priority only, polled in `Dts_Task` as on STM32H5).
+> - **Trigger sources.** `DTS_TRIGGER_LPTIM1` / `LPTIM2` / `LPTIM3` (lptimx_out) and `DTS_TRIGGER_EXTI13` on
+>   STM32H7 (RM0468 Table 257, RM0455 Table 215); `DTS_TRIGGER_LPTIM4` (lptim4_out) / `LPTIM2` / `LPTIM3`
+>   (channel 1) and `DTS_TRIGGER_EXTI13` on STM32H7R / STM32H7S (RM0477 Table 247 - the code of LPTIM1 on
+>   STM32H7 selects LPTIM4 there, LPTIM1 is no trigger). No PLAY1 on STM32H7.
+> - **Wake-up line.** `EXTI_LINE_DTS_WKUP` is a direct line on STM32H7 (88, 77 on STM32H7R / STM32H7S;
+>   configurable on STM32H5): `Dts_Set_ThresholdIrqActive` enables it in the interrupt mode without a trigger
+>   edge (LSE reference only).
+> - **Quick measurement.** Not used (as on STM32H5); RM0455 (STM32H7A3 / H7B0 / H7B3) has no quick measurement
+>   mode, the module keeps `DTS_CFGR1.Q_MEAS_OPT` cleared on every line.
+> - **Device errata.** ES0491 Rev 9 (STM32H72x / H73x), ES0478 Rev 12 (STM32H7A3 / H7B0 / H7B3) and ES0596
+>   Rev 10 (STM32H7R / STM32H7S) list no DTS erratum.
 
 ---
 
@@ -28,7 +48,7 @@ the implementation.
   (the frequency at the reference temperature and the ramp coefficient). The module reads the calibration, runs the measurement and returns the
   temperature in milli-degrees Celsius (`dts_Temperature_mC_t`), so the application never sees the counts.
 - The measurement can be started by the software (once, `Dts_Set_MeasurementStart`), periodically by the module (`Dts_Set_PeriodicActive`, a period in ms) or by
-  a hardware trigger (a low-power timer output or an external signal). With the **quick** mode from the 32.768 kHz clock the sensor works in the
+  a hardware trigger (a low-power timer output or an external signal). With the 32.768 kHz clock (the LSE oscillator, which has to be ready before `Dts_Init`) the sensor works in the
   low-power modes and the threshold event wakes the MCU.
 - The module hides the differences between the families: the dedicated sensor against the ADC internal channel, the calibration data and
   their location, the reference clock and the trigger sources differ, the interface stays the same.
@@ -42,7 +62,7 @@ the ambient and dependent on the load), and it does not compensate other periphe
 
 | Item | Meaning |
 |---|---|
-| **Reference clock** | `DTS_CLK_SRC_PCLK` (a fast and accurate measurement while running) or `DTS_CLK_SRC_LSE` (the quick measurement in the low-power modes). |
+| **Reference clock** | `DTS_CLK_SRC_PCLK` (a fast and accurate measurement while running) or `DTS_CLK_SRC_LSE` (the measurement in the low-power modes, the LSE oscillator has to be ready). |
 | **Sampling time** | The number of the reference periods of the measurement; a longer time gives a finer resolution and a longer measurement. |
 | **Trigger** | `DTS_TRIGGER_SOFTWARE` or a hardware source (`DTS_TRIGGER_LPTIM1_OUT`, `DTS_TRIGGER_EXTI` ... - only the sources of the device). |
 | **Thresholds** | The low and the high threshold in milli-degrees; the events: temperature below the low, above the high. |
@@ -51,11 +71,13 @@ the ambient and dependent on the load), and it does not compensate other periphe
 Rules:
 
 1. `Dts_Init` reads the calibration (an error when it is missing or invalid - the temperature would be wrong), configures the clock, the
-   sampling time, the trigger and the thresholds and leaves the sensor idle. The calibration data live in the one-time-programmable / system memory
-   area of the device, which must not be read through the instruction cache: the module reads them through the Flash module (with the Cache module's
-   suspend where the family needs it).
+   sampling time, the trigger and the thresholds and leaves the sensor idle. On STM32H5 and STM32H7 the calibration data are reset-value
+   fields of the DTS peripheral itself (loaded by hardware from the factory trim at every reset, RM0481/492/517, RM0468 / RM0455 / RM0477),
+   read directly with no Flash / OTP memory location and no Cache module dependency; a family whose calibration does live in Flash / OTP
+   documents that difference in its own branch.
 2. `Dts_Set_MeasurementStart` starts one measurement; the result is available when `Dts_Get_State` is `DTS_STATE_READY` or by the `MeasurementCallback`;
    `Dts_Get_Temperature( &temperature_mC )` returns the converted value. A read while a measurement is running returns an error.
+   The result is read once: the read returns the state to `DTS_STATE_IDLE` and the next `Dts_Set_MeasurementStart` is accepted.
 3. The periodic measurement uses the trigger of the configuration or the module's own timing in `Dts_Task`; each result raises the callback.
 4. The threshold events are reported by the `ThresholdCallback` with the direction (`DTS_THRESHOLD_LOW` / `DTS_THRESHOLD_HIGH`); the wake-up from the
    low-power mode works with the LSE reference only.
@@ -71,9 +93,9 @@ master.
 
 | Family | Branch | Sensor | Status |
 |---|---|---|---|
-| STM32H5 | `Dev/STM32H5` | `DTS`: software and four hardware triggers, programmable sampling time, the counter synchronized to the LSE or the PCLK, the low and the high temperature threshold with the interrupt, the asynchronous wake-up (LSE mode), the quick measurement from the LSE, factory calibration | planned (first) |
+| STM32H5 | `Dev/STM32H5` | `DTS`: software and four / five hardware triggers (LPTIM1/2/3 channel 1, EXTI13, PLAY1 output 13 on the lines that have PLAY1), programmable sampling time, the counter synchronized to the LSE or the PCLK, the low and the high temperature threshold with the synchronous and (LSE only) asynchronous interrupt and EXTI wake-up, factory calibration (read directly from the DTS_T0VALR1 / DTS_RAMPVALR reset-value registers, no Flash / Cache dependency - see Dts.c) | **implemented** |
 | STM32U5 | `Dev/STM32U5` | device dependent (the internal temperature channel of the `Adc` module on the lines without the sensor) | planned |
-| STM32H7 | `Dev/STM32H7` | `DTS` on the lines that have it | planned |
+| STM32H7 | `Dev/STM32H7` | `DTS` on STM32H72x / H73x, STM32H7A3 / H7B0 / H7B3 and STM32H7R / STM32H7S (none on STM32H74x / H75x): as STM32H5, bus clock rcc_pclk4, hardware triggers LPTIM1 / 2 / 3 and EXTI13 (LPTIM4 / 2 / 3 and EXTI13 on STM32H7R / STM32H7S), direct EXTI wake-up line | implemented |
 | STM32U3 | `Dev/STM32U3` | device dependent | planned |
 | STM32F4, STM32F7, STM32G4, STM32L4 | `Dev/STM32F4` ... | no dedicated sensor (the temperature is an internal channel of the Adc module) - the module is a stub that returns `DTS_REQUEST_ERROR` | planned |
 
@@ -152,7 +174,7 @@ dtsConfig.ClkSrc = DTS_CLK_SRC_LSE;
 (void)Dts_Init( &dtsConfig );
 (void)Dts_Set_Thresholds( -10000, 85000 );                /* -10 ... 85 degrees Celsius */
 (void)Dts_Set_ThresholdIrqActive();
-(void)Dts_Set_PeriodicActive( 1000u );                    /* the quick LSE measurement every second */
+(void)Dts_Set_PeriodicActive( 1000u );                    /* the LSE measurement every second */
 ```
 
 ---
@@ -173,10 +195,13 @@ dtsConfig.ClkSrc = DTS_CLK_SRC_LSE;
 ## Dependencies
 
 - **Rcc** - peripheral clock, the LSE / PCLK reference, reset
-- **Flash** - the read of the factory calibration data (the Cache module suspends the instruction cache around it)
 - **Nvic** and **Exti** - interrupt and the wake-up line of the threshold
 - **LpTim** - an optional hardware trigger source
 - **RAL (Register Abstraction Layer)** - used internally to access the registers
+
+On STM32H5 the factory calibration is read directly from the DTS peripheral's own reset-value
+registers (see the Rules section above), so Flash and Cache are not dependencies of this
+family's implementation.
 
 All mandatory RCC, NVIC and EXTI configurations are handled internally.
 
